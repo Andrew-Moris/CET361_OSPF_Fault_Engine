@@ -1,0 +1,89 @@
+======================================================================
+SCENARIO 1 — R4 OSPF Area Mismatch
+Fault ID: OSPF-001  |  Verified in Packet Tracer
+======================================================================
+
+----------------------------------------------------------------------
+R4 — After Fault Injection
+----------------------------------------------------------------------
+R4>en
+R4# configure terminal
+R4(config)# router ospf 1
+R4(config-router)#  no network 10.0.24.0 0.0.0.3 area 1
+R4(config-router)#  network 10.0.24.0 0.0.0.3 area 2
+R4(config-router)# end
+
+00:25:43: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from 2WAY to DOWN, Neighbor Down: Interface down or detached
+
+R4#show ip ospf neighbor
+(empty — no neighbors)
+
+R4# show ip ospf interface GigabitEthernet0/0
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.24.2/30, Area 2
+  Process ID 1, Router ID 4.4.4.4, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 4.4.4.4, Interface address 10.0.24.2
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:00
+  Index 3/3, flood queue length 0
+  Next 0x0(0)/0x0(0)
+  Last flood scan length is 1, maximum is 1
+  Last flood scan time is 0 msec, maximum is 0 msec
+  Neighbor Count is 0, Adjacent neighbor count is 0
+  Suppress hello for 0 neighbor(s)
+
+R4# show running-config | section router ospf
+router ospf 1
+ router-id 4.4.4.4
+ log-adjacency-changes
+ passive-interface GigabitEthernet0/1
+ network 172.16.4.0 0.0.0.255 area 1
+ network 4.4.4.4 0.0.0.0 area 1
+ network 10.0.24.0 0.0.0.3 area 2
+
+----------------------------------------------------------------------
+R2-ABR — After Fault Injection
+----------------------------------------------------------------------
+R2-ABR#show ip ospf neighbor
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+1.1.1.1           1   FULL/BDR        00:00:34    10.0.12.1       GigabitEthernet0/0
+3.3.3.3           1   FULL/DR         00:00:34    10.0.23.2       GigabitEthernet0/1
+(4.4.4.4 absent — R4 dropped)
+
+R2-ABR# show running-config | section router ospf
+router ospf 1
+ router-id 2.2.2.2
+ log-adjacency-changes
+ network 10.0.12.0 0.0.0.3 area 0
+ network 2.2.2.2 0.0.0.0 area 0
+ network 10.0.23.0 0.0.0.3 area 1
+ network 10.0.24.0 0.0.0.3 area 1
+
+R2-ABR# show ip ospf interface GigabitEthernet0/2
+
+GigabitEthernet0/2 is up, line protocol is up
+  Internet address is 10.0.24.1/30, Area 1
+  Process ID 1, Router ID 2.2.2.2, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 2.2.2.2, Interface address 10.0.24.1
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:04
+  Index 4/4, flood queue length 0
+  Next 0x0(0)/0x0(0)
+  Last flood scan length is 1, maximum is 1
+  Last flood scan time is 0 msec, maximum is 0 msec
+  Neighbor Count is 0, Adjacent neighbor count is 0
+  Suppress hello for 0 neighbor(s)
+
+----------------------------------------------------------------------
+FAULT CONFIRMED:
+  R4 Gi0/0 reports Area 2 — R2-ABR Gi0/2 reports Area 1
+  Area mismatch on subnet 10.0.24.0/30
+  R4 neighbor table empty — adjacency dropped immediately
+  Syslog: %OSPF-5-ADJCHG Nbr 2.2.2.2 from 2WAY to DOWN
+======================================================================

@@ -1,0 +1,121 @@
+======================================================================
+  OSPF FAULT ENGINE — BENCHMARK ACCURACY REPORT
+======================================================================
+  Generated : 2026-05-06  19:07:55
+  Course    : CET361 Routing and Switching — Project 2
+  Engine    : ReasoningEngine + KnowledgeBase (SQLite)
+
+======================================================================
+  SCENARIO 1: Scenario 2 - R2-ABR Passive-Interface Default (All
+======================================================================
+  Expected Faults   : OSPF-002, OSPF-007
+  Detected Faults   : OSPF-002, OSPF-007
+  Missed  (FN)      : None
+  Extra   (FP)      : None
+
+  Expected Triggers : OSPF-007
+  Detected Triggers : OSPF-007
+
+  Precision         : 100.0%
+  Recall            : 100.0%
+  F1 Score          : 100.0%
+  Trigger Recall    : 100.0%
+
+======================================================================
+  SCENARIO 2: Scenario 5 - R4 OSPF Stub Area Mismatch (E-bit Hel
+======================================================================
+  Expected Faults   : OSPF-009
+  Detected Faults   : OSPF-009
+  Missed  (FN)      : None
+  Extra   (FP)      : None
+
+  Expected Triggers : OSPF-009
+  Detected Triggers : OSPF-009
+
+  Precision         : 100.0%
+  Recall            : 100.0%
+  F1 Score          : 100.0%
+  Trigger Recall    : 100.0%
+
+======================================================================
+  SCENARIO 3: Scenario 4 - R1-CORE OSPF Authentication Mismatch 
+======================================================================
+  Expected Faults   : OSPF-002, OSPF-003
+  Detected Faults   : OSPF-002, OSPF-003
+  Missed  (FN)      : None
+  Extra   (FP)      : None
+
+  Expected Triggers : OSPF-003
+  Detected Triggers : OSPF-003
+
+  Precision         : 100.0%
+  Recall            : 100.0%
+  F1 Score          : 100.0%
+  Trigger Recall    : 100.0%
+
+======================================================================
+  SCENARIO 4: Scenario 3 - R3 Hello/Dead Timer Mismatch on Gi0/0
+======================================================================
+  Expected Faults   : OSPF-002
+  Detected Faults   : OSPF-002
+  Missed  (FN)      : None
+  Extra   (FP)      : None
+
+  Expected Triggers : OSPF-002
+  Detected Triggers : OSPF-002
+
+  Precision         : 100.0%
+  Recall            : 100.0%
+  F1 Score          : 100.0%
+  Trigger Recall    : 100.0%
+
+======================================================================
+  SCENARIO 5: Scenario 1 - R4 OSPF Area Mismatch (Wrong Network 
+======================================================================
+  Expected Faults   : OSPF-001
+  Detected Faults   : OSPF-001
+  Missed  (FN)      : None
+  Extra   (FP)      : None
+
+  Expected Triggers : OSPF-001
+  Detected Triggers : OSPF-001
+
+  Precision         : 100.0%
+  Recall            : 100.0%
+  F1 Score          : 100.0%
+  Trigger Recall    : 100.0%
+
+======================================================================
+  SCENARIO 6: Scenario 6 - Multi-Fault Topology (R2-ABR Passive 
+======================================================================
+  Expected Faults   : OSPF-001, OSPF-007
+  Detected Faults   : OSPF-001, OSPF-007
+  Missed  (FN)      : None
+  Extra   (FP)      : None
+
+  Expected Triggers : OSPF-001, OSPF-007
+  Detected Triggers : OSPF-001, OSPF-007
+
+  Precision         : 100.0%
+  Recall            : 100.0%
+  F1 Score          : 100.0%
+  Trigger Recall    : 100.0%
+
+======================================================================
+  AGGREGATE ACCURACY METRICS (All Scenarios)
+======================================================================
+  Total Scenarios       : 6
+  Total Expected Faults : 9
+  True  Positives       : 9
+  False Positives       : 0
+  False Negatives       : 0
+
+  Overall Precision     : 100.0%
+  Overall Recall        : 100.0%
+  Overall F1 Score      : 100.0%
+  Trigger Recall        : 100.0%  (primary-cause id accuracy)
+
+  Scenarios F1 >= 70%   : 6 / 6
+======================================================================
+  END OF BENCHMARK REPORT
+======================================================================

@@ -1,0 +1,89 @@
+==============================================================
+SCENARIO 3: R3 Hello/Dead Timer Mismatch (OSPF-002)
+Fault Injected: ip ospf hello-interval 5 on R3 Gi0/0
+Expected: R2-ABR drops R3 neighborship (Hello mismatch: R3=5s, R2=10s)
+Date: 2026-05-06
+==============================================================
+
+--- FAULT INJECTION on R3 ---
+
+R3>en
+R3#configure terminal
+R3(config)#interface GigabitEthernet0/0
+R3(config-if)#ip ospf hello-interval 5
+R3(config-if)#end
+
+%SYS-5-CONFIG_I: Configured from console by console
+
+--- R3: OSPF ADJACENCY CHANGE LOG ---
+
+00:26:10: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from LOADING to FULL, Loading Done
+
+NOTE: R3 briefly shows FULL but R2-ABR will drop the adjacency once Dead timer expires
+(R3 sends hellos every 5s; R2-ABR expects hellos every 10s — mismatch is detected by R2-ABR)
+
+--- R3: show ip ospf neighbor ---
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+2.2.2.2           1   FULL/BDR        00:00:25    10.0.23.1       GigabitEthernet0/0
+
+--- R3: show ip ospf interface GigabitEthernet0/0 ---
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.23.2/30, Area 1
+  Process ID 1, Router ID 3.3.3.3, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 3.3.3.3, Interface address 10.0.23.2
+  Backup Designated Router (ID) 2.2.2.2, Interface address 10.0.23.1
+  Timer intervals configured, Hello 5, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:00
+  Neighbor Count is 1, Adjacent neighbor count is 1
+    Adjacent with neighbor 2.2.2.2  (Backup Designated Router)
+  Suppress hello for 0 neighbor(s)
+
+KEY INDICATOR: Hello=5 on R3 (vs Hello=10 on R2-ABR) — TIMER MISMATCH CONFIRMED
+
+==============================================================
+
+--- R2-ABR: OSPF ADJACENCY CHANGE LOG ---
+
+00:26:48: %OSPF-5-ADJCHG: Process 1, Nbr 3.3.3.3 on GigabitEthernet0/1 from FULL to DOWN, Neighbor Down: Dead timer expired
+00:26:48: %OSPF-5-ADJCHG: Process 1, Nbr 3.3.3.3 on GigabitEthernet0/1 from FULL to DOWN, Neighbor Down: Interface down or detached
+
+--- R2-ABR: show ip ospf neighbor ---
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+1.1.1.1           1   FULL/BDR        00:00:33    10.0.12.1       GigabitEthernet0/0
+4.4.4.4           1   FULL/DR         00:00:33    10.0.24.2       GigabitEthernet0/2
+
+NOTE: R3 (3.3.3.3) is ABSENT from R2-ABR neighbor table — adjacency DROPPED
+
+--- R2-ABR: show ip ospf interface GigabitEthernet0/1 ---
+
+GigabitEthernet0/1 is up, line protocol is up
+  Internet address is 10.0.23.1/30, Area 1
+  Process ID 1, Router ID 2.2.2.2, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 2.2.2.2, Interface address 10.0.23.1
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:02
+  Neighbor Count is 0, Adjacent neighbor count is 0
+  Suppress hello for 0 neighbor(s)
+
+KEY INDICATORS:
+  - Hello=10 on R2-ABR (vs Hello=5 on R3) — MISMATCH
+  - Neighbor Count is 0 — R3 neighborship is DOWN
+  - "Dead timer expired" in log — R2-ABR did not accept R3's hello interval
+
+==============================================================
+FAULT SUMMARY
+==============================================================
+Fault ID   : OSPF-002
+Fault Type : Hello/Dead Timer Mismatch
+Trigger    : ip ospf hello-interval 5 on R3 GigabitEthernet0/0
+Effect     : R2-ABR drops R3 from neighbor table; Area 1 loses R3 routes
+Area 0     : Unaffected — R1-CORE and R4 remain FULL with R2-ABR
+Detection  : "Dead timer expired" syslog + Neighbor Count=0 on R2-ABR Gi0/1
+Fix        : no ip ospf hello-interval on R3 Gi0/0 (restores default Hello=10)
+==============================================================

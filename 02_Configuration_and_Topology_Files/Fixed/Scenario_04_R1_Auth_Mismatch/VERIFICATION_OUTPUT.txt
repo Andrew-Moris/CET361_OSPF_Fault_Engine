@@ -1,0 +1,93 @@
+==============================================================
+SCENARIO 4: R1-CORE Authentication Mismatch (OSPF-003)
+Fault Injected: ip ospf authentication message-digest + key on R1-CORE Gi0/0
+Expected: R1-CORE drops R2-ABR neighborship (auth mismatch: R1=MD5, R2=none)
+Date: 2026-05-06
+==============================================================
+
+--- FAULT INJECTION on R1-CORE ---
+
+R1-CORE>en
+R1-CORE#configure terminal
+R1-CORE(config)#interface GigabitEthernet0/0
+R1-CORE(config-if)#ip ospf authentication message-digest
+R1-CORE(config-if)#ip ospf message-digest-key 1 md5 cisco
+R1-CORE(config-if)#end
+
+%SYS-5-CONFIG_I: Configured from console by console
+
+--- R1-CORE: show ip ospf neighbor (shortly after injection) ---
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+2.2.2.2           1   EXSTART/DR      00:00:18    10.0.12.2       GigabitEthernet0/0
+
+NOTE: Neighbor stuck in EXSTART — authentication headers not matching, cannot form full adjacency
+
+--- R1-CORE: show ip ospf interface GigabitEthernet0/0 ---
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.12.1/30, Area 0
+  Process ID 1, Router ID 1.1.1.1, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DROTHER, Priority 1
+  Designated Router (ID) 2.2.2.2, Interface address 10.0.12.2
+  Backup Designated Router (ID) 2.2.2.2, Interface address 10.0.12.2
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:07
+  Neighbor Count is 1, Adjacent neighbor count is 2
+  Suppress hello for 0 neighbor(s)
+  Message digest authentication enabled
+    Youngest key id is 1
+
+KEY INDICATOR: "Message digest authentication enabled, Youngest key id is 1"
+               R2-ABR has NO authentication configured — MISMATCH
+
+--- R1-CORE: OSPF ADJACENCY CHANGE LOG ---
+
+00:26:45: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from EXSTART to DOWN, Neighbor Down: Dead timer expired
+00:26:45: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from EXSTART to DOWN, Neighbor Down: Interface down or detached
+
+KEY INDICATOR: Neighbor went EXSTART -> DOWN (never reached FULL) due to auth mismatch
+
+==============================================================
+
+--- R2-ABR: show ip ospf neighbor ---
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+3.3.3.3           1   FULL/DR         00:00:36    10.0.23.2       GigabitEthernet0/1
+4.4.4.4           1   FULL/DR         00:00:36    10.0.24.2       GigabitEthernet0/2
+
+NOTE: R1-CORE (1.1.1.1) is ABSENT from R2-ABR neighbor table — adjacency DROPPED
+      Area 1 neighbors (R3, R4) remain FULL and unaffected
+
+--- R2-ABR: show ip ospf interface GigabitEthernet0/0 ---
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.12.2/30, Area 0
+  Process ID 1, Router ID 2.2.2.2, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 2.2.2.2, Interface address 10.0.12.2
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:06
+  Neighbor Count is 0, Adjacent neighbor count is 0
+  Suppress hello for 0 neighbor(s)
+
+KEY INDICATORS:
+  - No authentication line shown — R2-ABR has NO auth configured
+  - Neighbor Count is 0 — R1-CORE neighborship is DOWN
+  - "No backup designated router on this network" — R1-CORE dropped from Area 0
+
+==============================================================
+FAULT SUMMARY
+==============================================================
+Fault ID   : OSPF-003
+Fault Type : OSPF Authentication Mismatch
+Trigger    : ip ospf authentication message-digest + ip ospf message-digest-key 1 md5 cisco
+             applied to R1-CORE GigabitEthernet0/0 (R2-ABR has no auth)
+Effect     : R1-CORE stuck in EXSTART, then drops to DOWN; Area 0 loses R1-CORE
+             R1-CORE cannot reach Area 1 networks (10.0.23.0/30, 10.0.24.0/30)
+Area 1     : Unaffected — R3 and R4 remain FULL with R2-ABR
+Detection  : "Message digest authentication enabled" on R1-CORE + no auth on R2-ABR
+             EXSTART->DOWN transition + "Dead timer expired" syslog
+Fix        : no ip ospf authentication on R1-CORE Gi0/0 (remove MD5 requirement)
+==============================================================

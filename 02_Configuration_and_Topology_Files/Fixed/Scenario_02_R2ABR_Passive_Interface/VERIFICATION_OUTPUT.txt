@@ -1,0 +1,79 @@
+======================================================================
+SCENARIO 2 — R2-ABR Passive-Interface Default
+Fault ID: OSPF-007  |  Verified in Packet Tracer
+======================================================================
+
+----------------------------------------------------------------------
+R2-ABR — After Fault Injection
+----------------------------------------------------------------------
+R2-ABR# configure terminal
+R2-ABR(config)# router ospf 1
+R2-ABR(config-router)#  passive-interface default
+R2-ABR(config-router)# end
+
+00:26:10: %OSPF-5-ADJCHG: Process 1, Nbr 1.1.1.1 on GigabitEthernet0/0 from EXSTART to DOWN, Neighbor Down: Interface down or detached
+00:26:10: %OSPF-5-ADJCHG: Process 1, Nbr 3.3.3.3 on GigabitEthernet0/1 from EXSTART to DOWN, Neighbor Down: Interface down or detached
+00:26:10: %OSPF-5-ADJCHG: Process 1, Nbr 4.4.4.4 on GigabitEthernet0/2 from EXSTART to DOWN, Neighbor Down: Interface down or detached
+
+R2-ABR#show ip ospf neighbor
+(empty — all 3 neighbors dropped)
+
+R2-ABR# show ip ospf interface GigabitEthernet0/0
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.12.2/30, Area 0
+  Process ID 1, Router ID 2.2.2.2, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State WAITING, Priority 1
+  No designated router on this network
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    No Hellos (Passive interface)
+  Neighbor Count is 0, Adjacent neighbor count is 0
+
+R2-ABR# show running-config | section router ospf
+router ospf 1
+ router-id 2.2.2.2
+ log-adjacency-changes
+ passive-interface default
+ network 10.0.12.0 0.0.0.3 area 0
+ network 2.2.2.2 0.0.0.0 area 0
+ network 10.0.23.0 0.0.0.3 area 1
+ network 10.0.24.0 0.0.0.3 area 1
+
+----------------------------------------------------------------------
+R1-CORE — After Fault Injection
+----------------------------------------------------------------------
+00:26:55: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from EXSTART to DOWN, Neighbor Down: Dead timer expired
+00:26:55: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from EXSTART to DOWN, Neighbor Down: Interface down or detached
+
+R1-CORE#show ip ospf neighbor
+(empty — 2.2.2.2 dropped)
+
+R1-CORE# show ip ospf interface GigabitEthernet0/0
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.12.1/30, Area 0
+  Process ID 1, Router ID 1.1.1.1, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 1.1.1.1, Interface address 10.0.12.1
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:06
+  Neighbor Count is 0, Adjacent neighbor count is 0
+
+R1-CORE# show running-config | section router ospf
+router ospf 1
+ router-id 1.1.1.1
+ log-adjacency-changes
+ passive-interface GigabitEthernet0/1
+ network 10.0.12.0 0.0.0.3 area 0
+ network 192.168.1.0 0.0.0.255 area 0
+ network 1.1.1.1 0.0.0.0 area 0
+
+----------------------------------------------------------------------
+FAULT CONFIRMED:
+  R2-ABR shows "No Hellos (Passive interface)" on all interfaces
+  R2-ABR neighbor table completely empty — all 3 neighbors dropped
+  R1-CORE neighbor table empty — 2.2.2.2 dropped (Dead timer expired)
+  Syslog: all 3 ADJCHG from EXSTART to DOWN on R2-ABR
+======================================================================

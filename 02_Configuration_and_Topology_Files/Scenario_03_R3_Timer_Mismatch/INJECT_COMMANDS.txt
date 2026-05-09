@@ -1,0 +1,34 @@
+======================================================================
+SCENARIO 3 — R3 Hello/Dead Timer Mismatch
+Trigger: OSPF-002
+Target Router: R3
+======================================================================
+
+INJECT (apply on R3):
+  enable
+  configure terminal
+  interface GigabitEthernet0/0
+   ip ospf hello-interval 5
+  end
+
+----------------------------------------------------------------------
+EXPECTED SYMPTOMS:
+  - Neighborship drops within 40 seconds.
+  - %OSPF-4-CONFIG_ERROR / "mismatched hello parameters" syslog.
+  - 'show ip ospf interface' shows Hello 5 on R3 vs Hello 10 on R2-ABR.
+
+----------------------------------------------------------------------
+VERIFY (run on R3 and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0    (on R3)
+  show ip ospf interface GigabitEthernet0/1    (on R2-ABR)
+
+----------------------------------------------------------------------
+REVERT (restore on R3):
+  enable
+  configure terminal
+  interface GigabitEthernet0/0
+   no ip ospf hello-interval 5
+  end
+
+

@@ -1,0 +1,39 @@
+======================================================================
+SCENARIO 5 — R4 Stub Area Mismatch (E-bit / Hello Option)
+Trigger: OSPF-009
+Target Router: R4 (leave R2-ABR unconfigured as stub)
+======================================================================
+
+NOTE: Packet Tracer does not simulate ip mtu changes, so this scenario
+      uses a stub area type mismatch — equally valid OSPF fault.
+
+INJECT (apply on R4 only):
+  enable
+  configure terminal
+  router ospf 1
+   area 1 stub
+  end
+
+----------------------------------------------------------------------
+EXPECTED SYMPTOMS:
+  - R4 adjacency to R2-ABR drops (hello E-bit mismatch).
+  - R2-ABR neighbor table: only 1.1.1.1 and 3.3.3.3 FULL — 4.4.4.4 absent.
+  - 'show ip ospf' on R4 shows "area 1 is a stub area".
+  - PC1 -> PC4 ping fails.
+
+----------------------------------------------------------------------
+VERIFY (run on R4 and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0
+  show ip ospf
+  show running-config | section router ospf
+
+----------------------------------------------------------------------
+REVERT (restore on R4):
+  enable
+  configure terminal
+  router ospf 1
+   no area 1 stub
+  end
+
+

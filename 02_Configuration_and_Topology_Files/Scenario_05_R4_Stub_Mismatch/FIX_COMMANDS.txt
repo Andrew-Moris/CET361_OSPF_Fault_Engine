@@ -1,0 +1,10 @@
+======================================================================
+SCENARIO 5 — R4 Stub Area Mismatch (E-bit / Hello Option)
+Fault ID: OSPF-009  |  Target Router: R4
+======================================================================
+
+! ── CET361 Topology Fix — Router R4 ────────────────────
+R4(config)# router ospf 1
+R4(config-router)# no area 1 stub
+R4(config-router)# end
+R4# show ip ospf neighbor

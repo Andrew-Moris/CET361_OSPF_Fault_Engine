@@ -1,0 +1,222 @@
+======================================================================
+VERIFICATION_COMMANDS.txt - Inject and Verify each OSPF Fault
+CET361 OSPF Fault Engine - Project 2
+======================================================================
+
+For each scenario:
+  INJECT      = the CLI command(s) to apply on the target router.
+  VERIFY      = the show / debug commands that prove the fault is live.
+  EXPECTED    = the symptom you should observe.
+  REVERT      = the rollback command(s).
+
+Engine usage: copy the VERIFY output into the Streamlit "Analyze"
+tab (ospf_neighbor / ospf_detail / syslog / running_config text
+boxes). The engine should flag the listed Trigger fault ID with the
+highest confidence and the largest "is_likely_trigger" badge.
+
+======================================================================
+SCENARIO 1 - R4 OSPF Area Mismatch         Trigger: OSPF-001
+======================================================================
+INJECT (on R4):
+  enable
+  configure terminal
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 1
+   network 10.0.24.0 0.0.0.3 area 2
+  end
+
+VERIFY (on R4 and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0    (on R4)
+  show running-config | section router ospf
+  show ip ospf interface GigabitEthernet0/2    (on R2-ABR)
+
+EXPECTED:
+  - R4-R2 adjacency drops instantly.
+  - %OSPF-5-ADJCHG: Nbr 2.2.2.2 on Gi0/0 from FULL to DOWN,
+    Neighbor Down: Interface down or detached
+  - R4 'show ip ospf interface Gi0/0' shows Area 2 on R4 vs Area 1 on R2-ABR.
+  - PC1 -> PC4 ping fails.
+
+REVERT (on R4):
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 2
+   network 10.0.24.0 0.0.0.3 area 1
+
+
+======================================================================
+SCENARIO 2 - R2-ABR Passive-Interface Default  Trigger: OSPF-007
+======================================================================
+INJECT (on R2-ABR):
+  enable
+  configure terminal
+  router ospf 1
+   passive-interface default
+  end
+
+VERIFY (on R2-ABR and R1-CORE):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0
+  show running-config | section router ospf
+
+EXPECTED:
+  - R2-ABR neighbor table is completely empty (all 3 neighbors gone).
+  - R1-CORE neighbor table is also empty.
+  - 'show ip ospf interface Gi0/0' on R2-ABR shows
+    "No Hellos (Passive interface)", State WAITING.
+  - All PC-to-PC pings fail.
+
+REVERT (on R2-ABR):
+  router ospf 1
+   no passive-interface default
+
+
+======================================================================
+SCENARIO 3 - R3 Hello/Dead Timer Mismatch   Trigger: OSPF-002
+======================================================================
+INJECT (on R3):
+  enable
+  configure terminal
+  interface GigabitEthernet0/0
+   ip ospf hello-interval 5
+  end
+
+VERIFY (on R3 and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0    (on R3)
+  show ip ospf interface GigabitEthernet0/1    (on R2-ABR)
+
+EXPECTED:
+  - Neighborship drops within 40s.
+  - %OSPF-4-CONFIG_ERROR / "mismatched hello parameters" syslog.
+  - 'show ip ospf interface' will show Hello 5 on R3 vs Hello 10 on R2.
+
+REVERT (on R3):
+  interface GigabitEthernet0/0
+   no ip ospf hello-interval 5
+
+
+======================================================================
+SCENARIO 4 - R1-CORE OSPF MD5 Auth Mismatch Trigger: OSPF-003
+======================================================================
+INJECT (on R1-CORE only - leave R2-ABR untouched):
+  enable
+  configure terminal
+  interface GigabitEthernet0/0
+   ip ospf authentication message-digest
+   ip ospf message-digest-key 1 md5 cisco
+  end
+
+VERIFY (on R1-CORE and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0    (both routers)
+  debug ip ospf adj                             (then 'undebug all')
+
+EXPECTED:
+  - R1-R2 adjacency drops, will not re-form.
+  - %OSPF-4-NOAUTH or "Mismatch Authentication type" syslog.
+  - 'show ip ospf interface Gi0/0' on R1 shows
+    "Message digest authentication enabled".
+
+REVERT (on R1-CORE):
+  interface GigabitEthernet0/0
+   no ip ospf authentication message-digest
+   no ip ospf message-digest-key 1
+
+
+======================================================================
+SCENARIO 5 - R4 Stub Area Mismatch (EXSTART/Hello Option)
+   Trigger: OSPF-009
+======================================================================
+NOTE: Packet Tracer does not simulate ip mtu changes, so this scenario
+      uses a stub area type mismatch instead — equally valid OSPF fault.
+
+INJECT (on R4 only — leave R2-ABR unconfigured as stub):
+  enable
+  configure terminal
+  router ospf 1
+   area 1 stub
+  end
+
+VERIFY (on R4 and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0    
+  show ip ospf                                  
+  show running-config | section router ospf    
+
+EXPECTED:
+  - R4 adjacency to R2-ABR drops (hello E-bit mismatch).
+  - R2-ABR neighbor table: only 1.1.1.1 and 3.3.3.3 FULL — 4.4.4.4 absent.
+  - 'show ip ospf' on R4 shows "area 1 is a stub area".
+  - PC1 -> PC4 ping fails.
+
+REVERT (on R4):
+  router ospf 1
+   no area 1 stub
+
+
+======================================================================
+SCENARIO 6 - Multi-Fault (Scenario 2 + Scenario 1)
+   Triggers: OSPF-007 (R2-ABR passive) AND OSPF-001 (R4 area mismatch)
+======================================================================
+INJECT FAULT 1 (on R2-ABR):
+  enable
+  configure terminal
+  router ospf 1
+   passive-interface default
+  end
+
+INJECT FAULT 2 (on R4):
+  enable
+  configure terminal
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 1
+   network 10.0.24.0 0.0.0.3 area 2
+  end
+
+VERIFY (on R2-ABR and R1-CORE):
+  show ip ospf neighbor              (both routers — should be empty)
+  show ip ospf interface GigabitEthernet0/0   (R2-ABR shows Passive)
+  show running-config | section router ospf   (R2-ABR and R1-CORE)
+
+EXPECTED:
+  - R2-ABR neighbor table completely empty (all 3 neighbors gone).
+  - R1-CORE neighbor table also empty.
+  - Syslog on R2-ABR: all 3 neighbors DOWN: Interface down or detached
+  - Syslog on R1-CORE: Nbr 2.2.2.2 DOWN: Dead timer expired
+  - All PC-to-PC pings fail.
+  - Engine ranks OSPF-007 (57% confidence) and OSPF-001 (20%) as triggers.
+
+REVERT FAULT 2 (on R4 — do this first):
+  enable
+  configure terminal
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 2
+   network 10.0.24.0 0.0.0.3 area 1
+  end
+
+REVERT FAULT 1 (on R2-ABR):
+  enable
+  configure terminal
+  router ospf 1
+   no passive-interface default
+  end
+
+VERIFY REVERT (on R2-ABR):
+  show ip ospf neighbor
+  Expected: 3 neighbors FULL (1.1.1.1, 3.3.3.3, 4.4.4.4)
+
+======================================================================
+HOW TO CAPTURE OUTPUT FOR THE ENGINE
+======================================================================
+1. In Packet Tracer's CLI tab, run each VERIFY command.
+2. Right-click the CLI window > Copy.
+3. Paste into the matching text-area in the Streamlit "Analyze" tab:
+       'show ip ospf neighbor'  output  -> ospf_neighbor box
+       'show ip ospf interface' output  -> ospf_detail   box
+       Console syslog lines              -> syslog        box
+       'show running-config'    output  -> running_config box
+4. Click "Run Analysis". Confirm the Trigger ID matches the table
+   above and that "is_likely_trigger" badge is shown.
+
+======================================================================

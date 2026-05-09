@@ -1,0 +1,36 @@
+======================================================================
+SCENARIO 4 — R1-CORE OSPF MD5 Authentication Mismatch
+Trigger: OSPF-003
+Target Router: R1-CORE (leave R2-ABR untouched)
+======================================================================
+
+INJECT (apply on R1-CORE only):
+  enable
+  configure terminal
+  interface GigabitEthernet0/0
+   ip ospf authentication message-digest
+   ip ospf message-digest-key 1 md5 cisco
+  end
+
+----------------------------------------------------------------------
+EXPECTED SYMPTOMS:
+  - R1-R2 adjacency drops, will not re-form.
+  - %OSPF-4-NOAUTH or "Mismatch Authentication type" syslog.
+  - 'show ip ospf interface Gi0/0' on R1 shows
+    "Message digest authentication enabled".
+
+----------------------------------------------------------------------
+VERIFY (run on R1-CORE and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0    (both routers)
+  debug ip ospf adj                             (then 'undebug all')
+
+----------------------------------------------------------------------
+REVERT (restore on R1-CORE):
+  enable
+  configure terminal
+  interface GigabitEthernet0/0
+   no ip ospf authentication message-digest
+   no ip ospf message-digest-key 1
+  end
+

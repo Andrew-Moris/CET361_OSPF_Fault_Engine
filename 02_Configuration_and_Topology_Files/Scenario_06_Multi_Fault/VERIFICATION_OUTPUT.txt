@@ -1,0 +1,157 @@
+==============================================================
+SCENARIO 6: Multi-Fault — R4 Area Mismatch + R2-ABR Passive Interface
+Faults Injected:
+  Fault 1 (OSPF-001): R4 Gi0/0 network moved from Area 1 to Area 2
+  Fault 2 (OSPF-007): R2-ABR passive-interface default (silences all hellos)
+Expected: Complete OSPF collapse — all adjacencies down across the topology
+Date: 2026-05-06
+==============================================================
+
+=== FAULT 1: R4 AREA MISMATCH (OSPF-001) ===
+
+--- FAULT INJECTION on R4 ---
+
+R4>en
+R4#configure terminal
+R4(config)#router ospf 1
+R4(config-router)#no network 10.0.24.0 0.0.0.3 area 1
+R4(config-router)#network 10.0.24.0 0.0.0.3 area 2
+R4(config-router)#end
+
+%SYS-5-CONFIG_I: Configured from console by console
+
+--- R4: OSPF ADJACENCY CHANGE LOG ---
+
+00:26:07: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from EXSTART to DOWN, Neighbor Down: Interface down or detached
+
+KEY INDICATOR: R4 immediately drops R2-ABR — Gi0/0 now in Area 2 but R2-ABR expects Area 1
+
+=== FAULT 2: R2-ABR PASSIVE-INTERFACE DEFAULT (OSPF-007) ===
+
+--- FAULT INJECTION on R2-ABR ---
+
+R2-ABR>en
+R2-ABR#configure terminal
+R2-ABR(config)#router ospf 1
+R2-ABR(config-router)#passive-interface default
+R2-ABR(config-router)#end
+
+--- R2-ABR: OSPF ADJACENCY CHANGE LOG ---
+
+00:25:58: %OSPF-5-ADJCHG: Process 1, Nbr 1.1.1.1 on GigabitEthernet0/0 from 2WAY to DOWN, Neighbor Down: Interface down or detached
+00:25:58: %OSPF-5-ADJCHG: Process 1, Nbr 3.3.3.3 on GigabitEthernet0/1 from 2WAY to DOWN, Neighbor Down: Interface down or detached
+00:25:58: %OSPF-5-ADJCHG: Process 1, Nbr 4.4.4.4 on GigabitEthernet0/2 from 2WAY to DOWN, Neighbor Down: Interface down or detached
+
+KEY INDICATOR: All 3 neighbors (R1-CORE, R3, R4) dropped simultaneously — passive kills all hellos
+
+==============================================================
+COMBINED VERIFICATION — ALL ROUTERS
+==============================================================
+
+--- R1-CORE: show ip ospf neighbor ---
+
+(empty — no neighbors)
+
+KEY INDICATOR: R1-CORE has zero neighbors — R2-ABR passive-interface default silenced all hellos
+
+--- R1-CORE: show ip ospf interface GigabitEthernet0/0 ---
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.12.1/30, Area 0
+  Process ID 1, Router ID 1.1.1.1, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 1.1.1.1, Interface address 10.0.12.1
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    Hello due in 00:00:03
+  Neighbor Count is 0, Adjacent neighbor count is 0
+  Suppress hello for 0 neighbor(s)
+
+--- R1-CORE: show running-config | section router ospf ---
+
+router ospf 1
+ router-id 1.1.1.1
+ log-adjacency-changes
+ passive-interface GigabitEthernet0/1
+ network 10.0.12.0 0.0.0.3 area 0
+ network 192.168.1.0 0.0.0.255 area 0
+ network 1.1.1.1 0.0.0.0 area 0
+
+NOTE: R1-CORE config is correct — fault originates from R2-ABR being passive
+
+==============================================================
+
+--- R2-ABR: show ip ospf neighbor ---
+
+(empty — no neighbors)
+
+KEY INDICATOR: R2-ABR (the ABR) has ZERO neighbors — total network isolation
+
+--- R2-ABR: show ip ospf interface GigabitEthernet0/0 ---
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.12.2/30, Area 0
+  Process ID 1, Router ID 2.2.2.2, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State WAITING, Priority 1
+  No designated router on this network
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+    No Hellos (Passive interface)
+  Neighbor Count is 0, Adjacent neighbor count is 0
+  Suppress hello for 0 neighbor(s)
+
+KEY INDICATORS:
+  - "No Hellos (Passive interface)" — OSPF-007 fault confirmed
+  - State: WAITING (no DR election possible — no hellos being sent or received)
+  - Neighbor Count is 0
+
+--- R2-ABR: show running-config | section router ospf ---
+
+router ospf 1
+ router-id 2.2.2.2
+ log-adjacency-changes
+ passive-interface default
+ network 10.0.12.0 0.0.0.3 area 0
+ network 2.2.2.2 0.0.0.0 area 0
+ network 10.0.23.0 0.0.0.3 area 1
+ network 10.0.24.0 0.0.0.3 area 1
+
+KEY INDICATOR: "passive-interface default" present — all interfaces silenced
+
+==============================================================
+FAULT SUMMARY
+==============================================================
+Scenario    : Multi-Fault (Compound Failure)
+
+Fault 1
+  Fault ID  : OSPF-001
+  Fault Type: OSPF Area Mismatch
+  Trigger   : R4 Gi0/0 network statement moved from area 1 to area 2
+  Effect    : R4-R2-ABR adjacency fails immediately (EXSTART->DOWN)
+              R4 isolated from all OSPF routes; 172.16.4.0/24 unreachable
+
+Fault 2
+  Fault ID  : OSPF-007
+  Fault Type: Passive Interface Misconfiguration (All Interfaces)
+  Trigger   : passive-interface default on R2-ABR router ospf 1
+  Effect    : R2-ABR drops ALL neighbors (R1-CORE, R3, R4 simultaneously)
+              "No Hellos (Passive interface)" on all R2-ABR OSPF interfaces
+              Entire topology loses inter-area reachability
+
+Combined Effect:
+  - R1-CORE: 0 neighbors (cannot reach Area 1 or R4 networks)
+  - R2-ABR:  0 neighbors (ABR isolated; no area 0 ↔ area 1 exchange)
+  - R3:      0 neighbors (R2-ABR passive; no hellos received)
+  - R4:      0 neighbors (area mismatch + R2-ABR passive)
+  - Result:  COMPLETE OSPF NETWORK COLLAPSE
+
+Detection:
+  - "No Hellos (Passive interface)" on R2-ABR all interfaces
+  - R4 log: EXSTART->DOWN on Gi0/0 (area mismatch)
+  - All router neighbor tables empty simultaneously
+
+Fix:
+  Step 1: R2-ABR — no passive-interface default (restores hellos)
+  Step 2: R4 — no network 10.0.24.0 0.0.0.3 area 2
+               network 10.0.24.0 0.0.0.3 area 1 (restores correct area)
+==============================================================

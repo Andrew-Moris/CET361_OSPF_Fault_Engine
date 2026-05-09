@@ -1,0 +1,120 @@
+==============================================================
+SCENARIO 5: R4 Stub Area Mismatch (OSPF-009)
+Fault Injected: area 1 stub under router ospf 1 on R4 only
+Expected: R4 drops R2-ABR neighborship (stub flag mismatch: R4=stub, R2-ABR=normal)
+Date: 2026-05-06
+==============================================================
+
+--- FAULT INJECTION on R4 ---
+
+R4>en
+R4#configure terminal
+R4(config)#router ospf 1
+R4(config-router)#area 1 stub
+R4(config-router)#end
+
+%SYS-5-CONFIG_I: Configured from console by console
+
+--- R4: OSPF ADJACENCY CHANGE LOG ---
+
+00:25:32: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from 2WAY to DOWN, Neighbor Down: Adjacency forced to reset
+00:25:32: %OSPF-5-ADJCHG: Process 1, Nbr 2.2.2.2 on GigabitEthernet0/0 from FULL to DOWN, Neighbor Down: Interface down or detached
+
+KEY INDICATOR: "Adjacency forced to reset" — stub-bit mismatch triggers immediate reset
+
+--- R4: show ip ospf neighbor ---
+
+(empty — no neighbors)
+
+KEY INDICATOR: No neighbors at all — R2-ABR adjacency fully dropped
+
+--- R4: show ip ospf interface GigabitEthernet0/0 ---
+
+GigabitEthernet0/0 is up, line protocol is up
+  Internet address is 10.0.24.2/30, Area 1
+  Process ID 1, Router ID 4.4.4.4, Network Type BROADCAST, Cost: 1
+  Transmit Delay is 1 sec, State DR, Priority 1
+  Designated Router (ID) 4.4.4.4, Interface address 10.0.24.2
+  No backup designated router on this network
+  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+  Neighbor Count is 0, Adjacent neighbor count is 0
+  Suppress hello for 0 neighbor(s)
+
+--- R4: show ip ospf ---
+
+ Routing Process "ospf 1" with ID 4.4.4.4
+ Number of areas in this router is 1. 0 normal 1 stub 0 nssa
+    Area 1
+        Number of interfaces in this area is 3
+        It is a stub area
+        Area has no authentication
+        SPF algorithm executed 2 times
+        Number of LSA 1. Checksum Sum 0x0071ad
+
+KEY INDICATOR: "0 normal 1 stub" and "It is a stub area" — R4 has stub configured
+
+--- R4: show running-config | section router ospf ---
+
+router ospf 1
+ router-id 4.4.4.4
+ log-adjacency-changes
+ area 1 stub
+ passive-interface GigabitEthernet0/1
+ network 10.0.24.0 0.0.0.3 area 1
+ network 172.16.4.0 0.0.0.255 area 1
+ network 4.4.4.4 0.0.0.0 area 1
+
+KEY INDICATOR: "area 1 stub" present in R4 config — confirmed fault injection
+
+==============================================================
+
+--- R2-ABR: show ip ospf neighbor ---
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+1.1.1.1           1   FULL/BDR        00:00:39    10.0.12.1       GigabitEthernet0/0
+3.3.3.3           1   FULL/DR         00:00:39    10.0.23.2       GigabitEthernet0/1
+
+NOTE: R4 (4.4.4.4) is ABSENT — adjacency fully dropped
+      R1-CORE and R3 remain FULL and unaffected
+
+--- R2-ABR: show ip ospf ---
+
+ Routing Process "ospf 1" with ID 2.2.2.2
+ It is an area border router
+ Number of areas in this router is 2. 2 normal 0 stub 0 nssa
+    Area BACKBONE(0)
+        Number of interfaces in this area is 2
+        Area has no authentication
+    Area 1
+        Number of interfaces in this area is 2
+        Area has no authentication
+
+KEY INDICATOR: "2 normal 0 stub" — R2-ABR treats Area 1 as NORMAL (not stub)
+               Stub-bit mismatch with R4 confirmed
+
+--- R2-ABR: show running-config | section router ospf ---
+
+router ospf 1
+ router-id 2.2.2.2
+ log-adjacency-changes
+ network 10.0.12.0 0.0.0.3 area 0
+ network 2.2.2.2 0.0.0.0 area 0
+ network 10.0.23.0 0.0.0.3 area 1
+ network 10.0.24.0 0.0.0.3 area 1
+
+KEY INDICATOR: NO "area 1 stub" in R2-ABR config — mismatch with R4 confirmed
+
+==============================================================
+FAULT SUMMARY
+==============================================================
+Fault ID   : OSPF-009
+Fault Type : Stub Area Type Mismatch
+Trigger    : area 1 stub configured on R4 only; R2-ABR has no stub config for Area 1
+Effect     : Hello packets carry mismatched stub-bit; "Adjacency forced to reset"
+             R4 isolated — cannot reach Area 0 or internet routes
+             R2-ABR Gi0/2 shows Neighbor Count=0; R4 absent from neighbor table
+Area 0     : Unaffected — R1-CORE (1.1.1.1) and R3 (3.3.3.3) remain FULL with R2-ABR
+Detection  : "Adjacency forced to reset" + R4 "It is a stub area" vs R2-ABR "0 stub"
+             Empty neighbor table on R4; R4 absent from R2-ABR neighbor table
+Fix        : no area 1 stub on R4 under router ospf 1 (removes stub-bit from hellos)
+==============================================================

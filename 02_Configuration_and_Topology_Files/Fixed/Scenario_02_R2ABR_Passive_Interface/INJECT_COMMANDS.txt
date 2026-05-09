@@ -1,0 +1,36 @@
+======================================================================
+SCENARIO 2 — R2-ABR Passive-Interface Default
+Trigger: OSPF-007
+Target Router: R2-ABR
+======================================================================
+
+INJECT (apply on R2-ABR):
+  enable
+  configure terminal
+  router ospf 1
+   passive-interface default
+  end
+
+----------------------------------------------------------------------
+EXPECTED SYMPTOMS:
+  - R2-ABR neighbor table is completely empty (all 3 neighbors gone).
+  - R1-CORE neighbor table is also empty.
+  - 'show ip ospf interface Gi0/0' on R2-ABR shows
+    "No Hellos (Passive interface)", State WAITING.
+  - All PC-to-PC pings fail.
+
+----------------------------------------------------------------------
+VERIFY (run on R2-ABR and R1-CORE):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0
+  show running-config | section router ospf
+
+----------------------------------------------------------------------
+REVERT (restore on R2-ABR):
+  enable
+  configure terminal
+  router ospf 1
+   no passive-interface default
+  end
+
+

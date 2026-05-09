@@ -1,0 +1,39 @@
+======================================================================
+SCENARIO 1 — R4 OSPF Area Mismatch
+Trigger: OSPF-001
+Target Router: R4
+======================================================================
+
+INJECT (apply on R4):
+  enable
+  configure terminal
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 1
+   network 10.0.24.0 0.0.0.3 area 2
+  end
+
+----------------------------------------------------------------------
+EXPECTED SYMPTOMS:
+  - R4-R2 adjacency drops instantly.
+  - %OSPF-5-ADJCHG: Nbr 2.2.2.2 on Gi0/0 from FULL to DOWN,
+    Neighbor Down: Interface down or detached
+  - R4 'show ip ospf interface Gi0/0' shows Area 2 vs Area 1 on R2-ABR.
+  - PC1 -> PC4 ping fails.
+
+----------------------------------------------------------------------
+VERIFY (run on R4 and R2-ABR):
+  show ip ospf neighbor
+  show ip ospf interface GigabitEthernet0/0    (on R4)
+  show running-config | section router ospf
+  show ip ospf interface GigabitEthernet0/2    (on R2-ABR)
+
+----------------------------------------------------------------------
+REVERT (restore on R4):
+  enable
+  configure terminal
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 2
+   network 10.0.24.0 0.0.0.3 area 1
+  end
+
+

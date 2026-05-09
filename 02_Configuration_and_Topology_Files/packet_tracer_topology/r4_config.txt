@@ -1,0 +1,67 @@
+!
+! ====================================================================
+! R4  -  Cisco 2911  -  CET361 OSPF Fault Engine (clean baseline)
+! Role  : OSPF Area 1 internal router
+! RID   : 4.4.4.4
+!
+! PASTE-READY: copy this whole file into the R4 CLI tab.
+! Skip the Initial-Configuration dialog with: no <enter>
+! ====================================================================
+!
+enable
+configure terminal
+!
+hostname R4
+!
+no ip domain-lookup
+service password-encryption
+!
+enable secret cisco
+!
+banner motd #
+====================================================
+  R4 - CET361 OSPF Lab - Authorised Use Only
+====================================================
+#
+!
+! ---------- Loopbacks ----------
+interface Loopback0
+ description OSPF Router-ID and Area 1 advertisement
+ ip address 4.4.4.4 255.255.255.255
+!
+! ---------- Transit link to R2-ABR (Area 1) ----------
+interface GigabitEthernet0/0
+ description Link to R2-ABR Gi0/2 (Area 1)
+ ip address 10.0.24.2 255.255.255.252
+ no shutdown
+!
+! ---------- LAN to PC4 (Area 1) ----------
+interface GigabitEthernet0/1
+ description LAN to PC4
+ ip address 172.16.4.1 255.255.255.0
+ no shutdown
+!
+interface GigabitEthernet0/2
+ no ip address
+ shutdown
+!
+! ---------- OSPF ----------
+router ospf 1
+ router-id 4.4.4.4
+ passive-interface GigabitEthernet0/1
+ network 10.0.24.0 0.0.0.3 area 1
+ network 172.16.4.0 0.0.0.255 area 1
+ network 4.4.4.4 0.0.0.0 area 1
+!
+! ---------- Management ----------
+line con 0
+ logging synchronous
+ password cisco
+ login
+line vty 0 4
+ password cisco
+ login
+!
+end
+write memory
+!

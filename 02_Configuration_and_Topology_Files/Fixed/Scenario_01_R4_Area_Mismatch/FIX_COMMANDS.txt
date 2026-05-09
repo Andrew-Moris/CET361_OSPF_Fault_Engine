@@ -1,0 +1,11 @@
+======================================================================
+SCENARIO 1 — R4 OSPF Area Mismatch
+Fault ID: OSPF-001  |  Target Router: R4
+======================================================================
+
+! ── CET361 Topology Fix — Router R4 ────────────────────
+R4(config)# router ospf 1
+R4(config-router)# no network 10.0.24.0 0.0.0.3 area 2
+R4(config-router)# network 10.0.24.0 0.0.0.3 area 1
+R4(config-router)# end
+R4# show ip ospf neighbor

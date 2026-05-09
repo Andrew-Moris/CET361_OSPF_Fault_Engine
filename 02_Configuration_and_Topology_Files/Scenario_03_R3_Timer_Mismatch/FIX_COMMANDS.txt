@@ -1,0 +1,11 @@
+======================================================================
+SCENARIO 3 — R3 Hello/Dead Timer Mismatch
+Fault ID: OSPF-002  |  Target Router: R3
+======================================================================
+
+! ── CET361 Topology Fix — Router R3 Gi0/0 ──────────────
+R3(config)# interface GigabitEthernet0/0
+R3(config-if)# no ip ospf hello-interval
+R3(config-if)# no ip ospf dead-interval
+R3(config-if)# end
+R3# show ip ospf neighbor   ! R2-ABR (2.2.2.2) should appear FULL

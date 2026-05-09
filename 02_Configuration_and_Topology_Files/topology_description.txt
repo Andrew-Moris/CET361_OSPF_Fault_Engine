@@ -1,0 +1,121 @@
+Topology Description - CET361 OSPF Fault Engine
+================================================
+
+Packet Tracer File : packet_tracer_topology/CET361.pkt
+Platform           : Cisco Packet Tracer 8.x
+Router Model       : Cisco 2911 (stock - no HWIC required)
+Host Devices       : Generic PC-PT
+Scope              : OSPF only (single-area + multi-area, 4 routers)
+
+----------------------------------------------------------
+1. Devices
+----------------------------------------------------------
+  R1-CORE   Cisco 2911   RID 1.1.1.1   OSPF Area 0
+  R2-ABR    Cisco 2911   RID 2.2.2.2   OSPF Area 0 + Area 1 (ABR)
+  R3        Cisco 2911   RID 3.3.3.3   OSPF Area 1
+  R4        Cisco 2911   RID 4.4.4.4   OSPF Area 1
+  PC1       PC-PT        Behind R1-CORE Gi0/1
+  PC3       PC-PT        Behind R3 Gi0/1
+  PC4       PC-PT        Behind R4 Gi0/1
+
+  Note: This rebuild has NO L2 switches. The previous version used
+  SW1/SW2 to emulate a campus access layer, but switching faults
+  are out of scope for the OSPF-only fault engine.
+
+----------------------------------------------------------
+2. Physical Cabling
+----------------------------------------------------------
+  R1-CORE  Gi0/0  <----> R2-ABR  Gi0/0      Copper Straight-Through
+  R2-ABR   Gi0/1  <----> R3      Gi0/0      Copper Straight-Through
+  R2-ABR   Gi0/2  <----> R4      Gi0/0      Copper Straight-Through
+  R1-CORE  Gi0/1  <----> PC1     FastEth0   Copper Straight-Through
+  R3       Gi0/1  <----> PC3     FastEth0   Copper Straight-Through
+  R4       Gi0/1  <----> PC4     FastEth0   Copper Straight-Through
+
+----------------------------------------------------------
+3. IP Addressing Plan
+----------------------------------------------------------
+  Link / LAN                Subnet           Devices and IPs
+  ------------------------- ---------------- --------------------------------
+  R1-CORE  <-> R2-ABR       10.0.12.0/30     R1 .1   R2 .2     (Area 0)
+  R2-ABR   <-> R3           10.0.23.0/30     R2 .1   R3 .2     (Area 1)
+  R2-ABR   <-> R4           10.0.24.0/30     R2 .1   R4 .2     (Area 1)
+  PC1 LAN (Area 0)          192.168.1.0/24   R1 .1   PC1 .10
+  PC3 LAN (Area 1)          172.16.3.0/24    R3 .1   PC3 .10
+  PC4 LAN (Area 1)          172.16.4.0/24    R4 .1   PC4 .10
+
+  Loopback router-IDs:
+    R1-CORE Lo0  1.1.1.1/32     (advertised in Area 0)
+    R2-ABR  Lo0  2.2.2.2/32     (advertised in Area 0)
+    R3      Lo0  3.3.3.3/32     (advertised in Area 1)
+    R4      Lo0  4.4.4.4/32     (advertised in Area 1)
+
+----------------------------------------------------------
+4. OSPF Design
+----------------------------------------------------------
+  Process ID        : 1 (all routers)
+  Area 0 (backbone) : R1-CORE <-> R2-ABR
+  Area 1            : R2-ABR <-> R3, R2-ABR <-> R4
+  Area Border Router: R2-ABR (links Area 0 to Area 1)
+  Reference BW      : 1000 Mb/s on Gigabit links
+  Hello/Dead        : 10/40 s on broadcast links (Cisco defaults)
+  Authentication    : None in baseline (added only by Scenario 4)
+
+  Expected adjacencies (all FULL):
+    R1-CORE Gi0/0 <-> R2-ABR Gi0/0    Area 0
+    R2-ABR  Gi0/1 <-> R3     Gi0/0    Area 1
+    R2-ABR  Gi0/2 <-> R4     Gi0/0    Area 1
+
+  Expected end-to-end reachability:
+    PC1 (192.168.1.10) <-> PC3 (172.16.3.10)
+    PC1 (192.168.1.10) <-> PC4 (172.16.4.10)
+    PC3 (172.16.3.10)  <-> PC4 (172.16.4.10)
+
+----------------------------------------------------------
+5. Fault Injection Map (CET361.pkt baseline = clean)
+----------------------------------------------------------
+  The .pkt file ships with NO faults applied. Each demo scenario
+  is a 1-2 line CLI change you paste into the named router. Revert
+  by entering the matching 'no ...' command shown in the engine's
+  Fix Commands panel.
+
+  Scenario 1  R4 area mismatch
+              R4(config-router)# no network 10.0.24.0 0.0.0.3 area 1
+              R4(config-router)# network 10.0.24.0 0.0.0.3 area 2
+              Trigger: OSPF-001
+  Scenario 2  R2-ABR passive-interface default (all neighbors lost)
+              R2-ABR(config-router)# passive-interface default
+              Trigger: OSPF-007
+  Scenario 3  R3 hello timer mismatch
+              R3(config-if Gi0/0)# ip ospf hello-interval 5
+              Trigger: OSPF-002
+  Scenario 4  R1-CORE one-sided MD5 authentication
+              R1-CORE(config-if Gi0/0)# ip ospf authentication message-digest
+              R1-CORE(config-if Gi0/0)# ip ospf message-digest-key 1 md5 cisco
+              Trigger: OSPF-003
+  Scenario 5  R4 stub area mismatch (E-bit hello conflict)
+              R4(config-router)# area 1 stub   (R2-ABR NOT configured stub)
+              Trigger: OSPF-009
+  Scenario 6  Multi-fault   (Scenario 2 + Scenario 1 active together)
+              Triggers: OSPF-007, OSPF-001
+
+----------------------------------------------------------
+6. Related Files
+----------------------------------------------------------
+  packet_tracer_topology/CET361.pkt           Packet Tracer clean baseline
+                                              (all neighbors FULL, no faults)
+  packet_tracer_topology/r1_core_config.txt   R1-CORE clean config
+  packet_tracer_topology/r2_abr_config.txt    R2-ABR  clean config
+  packet_tracer_topology/r3_config.txt        R3      clean config
+  packet_tracer_topology/r4_config.txt        R4      clean config
+  packet_tracer_topology/SETUP_GUIDE.txt      Step-by-step PT build guide
+  packet_tracer_topology/VERIFICATION_COMMANDS.txt
+                                              Commands to verify each fault
+
+  Per-Scenario Folders (each contains a fault .pkt + inject/fix txts):
+  Scenario_01_R4_Area_Mismatch\R4_Area_Mismatch.pkt          OSPF-001
+  Scenario_02_R2ABR_Passive_Interface\R2ABR_Passive_Interface.pkt  OSPF-007
+  Scenario_03_R3_Timer_Mismatch\R3_Timer_Mismatch.pkt         OSPF-002
+  Scenario_04_R1_Auth_Mismatch\R1_Auth_Mismatch.pkt           OSPF-003
+  Scenario_05_R4_Stub_Mismatch\R4_Stub_Mismatch.pkt           OSPF-009
+  Scenario_06_Multi_Fault\Multi_Fault.pkt                     OSPF-007 + OSPF-001

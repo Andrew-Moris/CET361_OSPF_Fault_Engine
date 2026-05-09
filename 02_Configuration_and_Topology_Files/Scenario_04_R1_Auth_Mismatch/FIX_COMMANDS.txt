@@ -1,0 +1,11 @@
+======================================================================
+SCENARIO 4 — R1-CORE OSPF MD5 Authentication Mismatch
+Fault ID: OSPF-003  |  Target Router: R1-CORE
+======================================================================
+
+! ── CET361 Topology Fix — Router R1-CORE Gi0/0 ─────────
+R1(config)# interface GigabitEthernet0/0
+R1(config-if)# no ip ospf authentication message-digest
+R1(config-if)# no ip ospf message-digest-key 1 md5 cisco
+R1(config-if)# end
+R1# show ip ospf neighbor

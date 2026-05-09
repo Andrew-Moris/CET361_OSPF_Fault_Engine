@@ -1,0 +1,144 @@
+======================================================================
+SETUP_GUIDE.txt - Build CET361.pkt from Scratch
+CET361 OSPF Fault Engine - Project 2
+======================================================================
+
+This guide walks you through rebuilding the Packet Tracer topology
+file (CET361.pkt) from a blank workspace. Time required: ~25 min.
+
+REQUIREMENTS
+  - Cisco Packet Tracer 8.x
+  - The four router configs in this folder:
+        r1_core_config.txt
+        r2_abr_config.txt
+        r3_config.txt
+        r4_config.txt
+
+----------------------------------------------------------------------
+STEP 1 - OPEN A BLANK WORKSPACE
+----------------------------------------------------------------------
+  1. Launch Packet Tracer.
+  2. File > New (Ctrl-N).
+
+----------------------------------------------------------------------
+STEP 2 - PLACE THE DEVICES
+----------------------------------------------------------------------
+From the Network Devices > Routers panel, drag four Cisco 2911
+routers onto the canvas. Rename them (Config tab > Display Name AND
+Hostname) to:
+
+  R1-CORE     R2-ABR     R3     R4
+
+From the End Devices panel, drag three PC-PT objects:
+
+  PC1     PC3     PC4
+
+Suggested layout:
+
+         PC1                                   PC3
+          |                                     |
+       R1-CORE -------- R2-ABR --------- R3
+                         |
+                         +--------- R4
+                                    |
+                                   PC4
+
+----------------------------------------------------------------------
+STEP 3 - CABLE THE DEVICES
+----------------------------------------------------------------------
+Use Connections > Copper Straight-Through for every link.
+
+  R1-CORE Gi0/0  <-->  R2-ABR  Gi0/0
+  R2-ABR  Gi0/1  <-->  R3      Gi0/0
+  R2-ABR  Gi0/2  <-->  R4      Gi0/0
+  R1-CORE Gi0/1  <-->  PC1     FastEthernet0
+  R3      Gi0/1  <-->  PC3     FastEthernet0
+  R4      Gi0/1  <-->  PC4     FastEthernet0
+
+After cabling, link lights will be RED until configs are loaded.
+
+----------------------------------------------------------------------
+STEP 4 - LOAD ROUTER CONFIGURATIONS
+----------------------------------------------------------------------
+For each router R1-CORE, R2-ABR, R3, R4:
+
+  1. Click the router > CLI tab.
+  2. Press Enter to wake the device. Answer "no" to the initial
+     configuration dialog if prompted.
+  3. Type:
+        enable
+        configure terminal
+  4. Open the matching ..._config.txt file in Notepad.
+  5. Copy from the line "hostname ..." down to "end".
+  6. Paste into the CLI window. Wait until prompts return.
+  7. Type:
+        end
+        write memory
+  8. Move to the next router.
+
+Tip: After "no shutdown" on each interface, the link lights should
+turn green within ~30 seconds.
+
+----------------------------------------------------------------------
+STEP 5 - CONFIGURE THE PCs
+----------------------------------------------------------------------
+For each PC, click the PC > Desktop > IP Configuration:
+
+  PC1   IP 192.168.1.10   Mask 255.255.255.0   Gateway 192.168.1.1
+  PC3   IP 172.16.3.10    Mask 255.255.255.0   Gateway 172.16.3.1
+  PC4   IP 172.16.4.10    Mask 255.255.255.0   Gateway 172.16.4.1
+
+----------------------------------------------------------------------
+STEP 6 - VERIFY THE BASELINE
+----------------------------------------------------------------------
+On any router (e.g. R2-ABR) run:
+
+  show ip ospf neighbor
+
+You should see THREE neighbors in state FULL:
+
+  Neighbor ID   State    Interface
+  1.1.1.1       FULL/DR  Gi0/0    (R1-CORE)
+  3.3.3.3       FULL/BDR Gi0/1    (R3)
+  4.4.4.4       FULL/BDR Gi0/2    (R4)
+
+End-to-end ping tests (from PC Desktop > Command Prompt):
+
+  PC1>  ping 172.16.3.10        (PC1 -> PC3)
+  PC1>  ping 172.16.4.10        (PC1 -> PC4)
+  PC3>  ping 172.16.4.10        (PC3 -> PC4)
+
+All three should reply successfully (after first ICMP timeout for ARP).
+
+----------------------------------------------------------------------
+STEP 7 - SAVE THE CLEAN BASELINE
+----------------------------------------------------------------------
+File > Save As and save the master clean copy at:
+  02_Configuration_and_Topology_Files\packet_tracer_topology\CET361.pkt
+
+This file is the verified clean baseline — all three neighbors FULL,
+all cross-site pings successful. DO NOT inject faults into this file.
+
+----------------------------------------------------------------------
+STEP 8 - THE FAULT-INJECTED PKT FILES
+----------------------------------------------------------------------
+Each scenario folder already contains a pre-built fault-injected .pkt
+file. Open it in Packet Tracer to demonstrate or verify that scenario.
+
+  Scenario_01_R4_Area_Mismatch\          R4_Area_Mismatch.pkt       (OSPF-001)
+  Scenario_02_R2ABR_Passive_Interface\   R2ABR_Passive_Interface.pkt (OSPF-007)
+  Scenario_03_R3_Timer_Mismatch\         R3_Timer_Mismatch.pkt       (OSPF-002)
+  Scenario_04_R1_Auth_Mismatch\          R1_Auth_Mismatch.pkt        (OSPF-003)
+  Scenario_05_R4_Stub_Mismatch\          R4_Stub_Mismatch.pkt        (OSPF-009)
+  Scenario_06_Multi_Fault\               Multi_Fault.pkt             (OSPF-007 + OSPF-001)
+
+  Each scenario folder also contains:
+    INJECT_COMMANDS.txt    How to inject, verify, and revert the fault
+    FIX_COMMANDS.txt       Fix commands as shown in the Fault Engine UI
+
+  Feed the VERIFY show command output into the Streamlit Analyze tab
+  — the engine should identify the trigger fault ID(s) listed above.
+
+======================================================================
+END OF SETUP GUIDE
+======================================================================

@@ -1,0 +1,13 @@
+======================================================================
+SCENARIO 2 — R2-ABR Passive-Interface Default
+Fault ID: OSPF-007  |  Target Router: R2-ABR
+======================================================================
+
+! ── CET361 Topology Fix — Router R2-ABR ────────────────────
+R2-ABR(config)# router ospf 1
+R2-ABR(config-router)# no passive-interface GigabitEthernet0/0
+R2-ABR(config-router)# no passive-interface GigabitEthernet0/1
+R2-ABR(config-router)# no passive-interface GigabitEthernet0/2
+R2-ABR(config-router)# end
+R2-ABR# clear ip ospf process
+R2-ABR# show ip ospf neighbor

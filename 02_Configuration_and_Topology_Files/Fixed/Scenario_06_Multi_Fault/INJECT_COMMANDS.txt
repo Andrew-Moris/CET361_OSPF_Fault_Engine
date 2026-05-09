@@ -1,0 +1,52 @@
+======================================================================
+SCENARIO 6 — Multi-Fault (R2-ABR Passive + R4 Area Mismatch)
+Triggers: OSPF-007 (R2-ABR passive) AND OSPF-001 (R4 area mismatch)
+Target Routers: R2-ABR AND R4
+======================================================================
+
+INJECT FAULT 1 (apply on R2-ABR):
+  enable
+  configure terminal
+  router ospf 1
+   passive-interface default
+  end
+
+INJECT FAULT 2 (apply on R4):
+  enable
+  configure terminal
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 1
+   network 10.0.24.0 0.0.0.3 area 2
+  end
+
+----------------------------------------------------------------------
+EXPECTED SYMPTOMS:
+  - R2-ABR neighbor table completely empty (all 3 neighbors gone).
+  - R1-CORE neighbor table also empty.
+  - Syslog on R2-ABR: all 3 neighbors DOWN: Interface down or detached
+  - Syslog on R1-CORE: Nbr 2.2.2.2 DOWN: Dead timer expired
+  - All PC-to-PC pings fail.
+  - Engine detects OSPF-007 and OSPF-001 as primary triggers.
+
+----------------------------------------------------------------------
+VERIFY (run on R2-ABR and R1-CORE):
+  show ip ospf neighbor              (both routers — should be empty)
+  show ip ospf interface GigabitEthernet0/0   (R2-ABR shows Passive)
+  show running-config | section router ospf   (R2-ABR and R1-CORE)
+
+----------------------------------------------------------------------
+REVERT FAULT 2 first (restore on R4):
+  enable
+  configure terminal
+  router ospf 1
+   no network 10.0.24.0 0.0.0.3 area 2
+   network 10.0.24.0 0.0.0.3 area 1
+  end
+
+REVERT FAULT 1 (restore on R2-ABR):
+  enable
+  configure terminal
+  router ospf 1
+   no passive-interface default
+  end
+

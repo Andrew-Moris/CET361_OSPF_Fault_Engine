@@ -1,0 +1,69 @@
+!
+! ====================================================================
+! R2-ABR  -  Cisco 2911  -  CET361 OSPF Fault Engine (clean baseline)
+! Role  : Area Border Router  (Area 0 <-> Area 1)
+! RID   : 2.2.2.2
+!
+! PASTE-READY: copy this whole file into the R2-ABR CLI tab.
+! Skip the Initial-Configuration dialog with: no <enter>
+! ====================================================================
+!
+enable
+configure terminal
+!
+hostname R2-ABR
+!
+no ip domain-lookup
+service password-encryption
+!
+enable secret cisco
+!
+banner motd #
+====================================================
+  R2-ABR - CET361 OSPF Lab - Authorised Use Only
+====================================================
+#
+!
+! ---------- Loopbacks ----------
+interface Loopback0
+ description OSPF Router-ID and Area 0 advertisement
+ ip address 2.2.2.2 255.255.255.255
+!
+! ---------- Transit link to R1-CORE (Area 0) ----------
+interface GigabitEthernet0/0
+ description Link to R1-CORE Gi0/0 (Area 0)
+ ip address 10.0.12.2 255.255.255.252
+ no shutdown
+!
+! ---------- Transit link to R3 (Area 1) ----------
+interface GigabitEthernet0/1
+ description Link to R3 Gi0/0 (Area 1)
+ ip address 10.0.23.1 255.255.255.252
+ no shutdown
+!
+! ---------- Transit link to R4 (Area 1) ----------
+interface GigabitEthernet0/2
+ description Link to R4 Gi0/0 (Area 1)
+ ip address 10.0.24.1 255.255.255.252
+ no shutdown
+!
+! ---------- OSPF ----------
+router ospf 1
+ router-id 2.2.2.2
+ network 10.0.12.0 0.0.0.3 area 0
+ network 10.0.23.0 0.0.0.3 area 1
+ network 10.0.24.0 0.0.0.3 area 1
+ network 2.2.2.2 0.0.0.0 area 0
+!
+! ---------- Management ----------
+line con 0
+ logging synchronous
+ password cisco
+ login
+line vty 0 4
+ password cisco
+ login
+!
+end
+write memory
+!

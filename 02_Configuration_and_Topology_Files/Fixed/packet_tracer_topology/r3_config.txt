@@ -1,0 +1,67 @@
+!
+! ====================================================================
+! R3  -  Cisco 2911  -  CET361 OSPF Fault Engine (clean baseline)
+! Role  : OSPF Area 1 internal router
+! RID   : 3.3.3.3
+!
+! PASTE-READY: copy this whole file into the R3 CLI tab.
+! Skip the Initial-Configuration dialog with: no <enter>
+! ====================================================================
+!
+enable
+configure terminal
+!
+hostname R3
+!
+no ip domain-lookup
+service password-encryption
+!
+enable secret cisco
+!
+banner motd #
+====================================================
+  R3 - CET361 OSPF Lab - Authorised Use Only
+====================================================
+#
+!
+! ---------- Loopbacks ----------
+interface Loopback0
+ description OSPF Router-ID and Area 1 advertisement
+ ip address 3.3.3.3 255.255.255.255
+!
+! ---------- Transit link to R2-ABR (Area 1) ----------
+interface GigabitEthernet0/0
+ description Link to R2-ABR Gi0/1 (Area 1)
+ ip address 10.0.23.2 255.255.255.252
+ no shutdown
+!
+! ---------- LAN to PC3 (Area 1) ----------
+interface GigabitEthernet0/1
+ description LAN to PC3
+ ip address 172.16.3.1 255.255.255.0
+ no shutdown
+!
+interface GigabitEthernet0/2
+ no ip address
+ shutdown
+!
+! ---------- OSPF ----------
+router ospf 1
+ router-id 3.3.3.3
+ passive-interface GigabitEthernet0/1
+ network 10.0.23.0 0.0.0.3 area 1
+ network 172.16.3.0 0.0.0.255 area 1
+ network 3.3.3.3 0.0.0.0 area 1
+!
+! ---------- Management ----------
+line con 0
+ logging synchronous
+ password cisco
+ login
+line vty 0 4
+ password cisco
+ login
+!
+end
+write memory
+!
